@@ -3,7 +3,7 @@
 import { EXPERIENCE_WORDS, measure, missingNumbers, splitThread } from './platform-specs.js'
 import { CHECKS, checksFor, effectiveSpec, rulesOf } from './platform-rules.js'
 import { tokens } from './tokens.js'
-import { DID_WORDS, NOT_DONE, isDidSentence } from './howi.js'
+import { DID_WORDS, HYPOTHETICAL, NOT_DONE, isDidSentence } from './howi.js'
 
 /** 正文和母稿的相似度上限（和平台版本的重写线一致）。 */
 export const SIMILAR_LIMIT = 0.5
@@ -324,7 +324,21 @@ function spans(text) {
  * 只在「有没有依据」这一步用的经历说法：模型常写「我用的是 XX」「我拿一次会话算过」「我把三个 Agent 接进了流水线」，
  * 这些不在通用的经历词里，但同样是把自己写成了亲手做过。不放进 howI 分类，免得把作者读过的说法误判成做过。
  */
-const CLAIM_WORDS = /我(?:现在|平时|一直|之前|上周)?(?:用的|选的是|买的是)[^。！？!?；;\n]{0,12}|我(?:拿|按)[^。！？!?；;，,\n]{0,12}(?:算过|折算过|比过|试过)|我把[^。！？!?；;\n]{0,12}(?:接进|接上|跑了|部署了|换了)/g
+// 「我原来把三个后台分别开在三个窗口」「我当时在 MCN 管排期」：「我 + 过去的时间 + 把 / 在 / 用 / 拿 / 每天」是在讲自己以前怎么做的，
+// 后面的动词千变万化，只能靠前面这几个字认。「我之前在想」「我以前在书上看到」是想法和读到，不算。
+const PAST_TIME = '原来|原先|之前|以前|从前|当时|当初|一开始|刚开始|起初|最早|最开始|早先|那时候?|那会儿?|去年|上个月'
+const PAST_DID = `我们?(?:${PAST_TIME})(?:都|也|还|就|一直|是)?(?:把|拿|用|在(?!想|考虑|琢磨|犹豫|纠结|担心|怀疑)|每天|天天)(?![^。！？!?；;\\n，,]{0,10}(?:看到|读到|听到|听说|刷到))`
+const CLAIM_WORDS = new RegExp(`我(?:现在|平时|一直|之前|上周)?(?:用的|选的是|买的是)[^。！？!?；;\\n]{0,12}|我(?:拿|按)[^。！？!?；;，,\\n]{0,12}(?:算过|折算过|比过|试过)|我把[^。！？!?；;\\n]{0,12}(?:接进|接上|跑了|部署了|换了)|${PAST_DID}`, 'g')
+// 「他说我把…」「朋友说：我之前…」是转述别人
+const QUOTED = /(?:他|她|网友|朋友|同事|有人|别人|作者|博主|用户|对方)[^。！？!?；;\n]{0,8}?(?:说|称|讲|提到|写道|表示)/
+
+/** CLAIM_WORDS 命中的说法是不是作者自己的：同一小句里有「如果 / 要是」是假设，前面有人在说话是转述。 */
+function ownClaimWord(sentence) {
+  return matches(sentence, CLAIM_WORDS).some(match => {
+    const before = sentence.slice(0, match.index)
+    return !HYPOTHETICAL.test(before.split(/[，,]/).pop()) && !QUOTED.test(before)
+  })
+}
 
 /**
  * 文字里写成「作者亲手做过」的句子（我试了、我用了、亲测、I built…）。「还没试过」「如果我用」「他说他试了」不算。
@@ -332,7 +346,7 @@ const CLAIM_WORDS = /我(?:现在|平时|一直|之前|上周)?(?:用的|选的�
  * @returns {Array<{sentence: string, index: number}>} index 是句子在原文里的起点。
  */
 export function experienceClaims(text) {
-  return spans(text).filter(({ sentence }) => isDidSentence(sentence) || (!NOT_DONE.test(sentence) && matches(sentence, EN_EXPERIENCE).length > 0) || (!NOT_DONE.test(sentence) && matches(sentence, CLAIM_WORDS).length > 0))
+  return spans(text).filter(({ sentence }) => isDidSentence(sentence) || (!NOT_DONE.test(sentence) && matches(sentence, EN_EXPERIENCE).length > 0) || (!NOT_DONE.test(sentence) && ownClaimWord(sentence)))
 }
 
 function shareOf(small, big) {
