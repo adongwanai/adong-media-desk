@@ -57,6 +57,8 @@ export async function publishFromItem({ store, settings, body, fetchImpl, poll =
   if (running.has(item.id)) throw refuse(tr('这篇正在发布，稍等一下'), 409)
   const controller = new AbortController()
   running.set(item.id, controller)
+  // 拿到任务 ID 之后就进入「查结果」阶段：这之后的接口错误只说明没查到，不说明没发出去
+  let submitted = false
   try {
     // 提交之前先落一个「正在提交」的标记：就算提交后进程挂了或超时，也不会在不知情的情况下发第二次
     await record(store, tr('提交公众号发布'), item.id, [{ op: 'set_publish', id: item.id, platform: WECHAT, state: 'drafted', url: row.url ?? null, mediaId: row.mediaId, publishId: SUBMITTING }])
@@ -65,14 +67,18 @@ export async function publishFromItem({ store, settings, body, fetchImpl, poll =
       fetchImpl,
       signal: controller.signal,
       // 一提交就先记下任务 ID：之后无论等没等到结果，都不会让同一份草稿再提交一次
-      onSubmitted: publishId => record(store, tr('提交公众号发布'), item.id, [{ op: 'set_publish', id: item.id, platform: WECHAT, state: 'drafted', url: row.url ?? null, mediaId: row.mediaId, publishId }]),
+      onSubmitted: (publishId) => {
+        submitted = true
+        return record(store, tr('提交公众号发布'), item.id, [{ op: 'set_publish', id: item.id, platform: WECHAT, state: 'drafted', url: row.url ?? null, mediaId: row.mediaId, publishId }])
+      },
     })
     if (!result.done) return { published: false, pending: true, cancelled: Boolean(result.cancelled), state: await store.read() }
     return { published: true, url: result.url ?? null, state: await markPublished(store, item, row.mediaId, result.url) }
   } catch (err) {
     // 提交之后查到“没发出去”：去掉任务 ID，草稿还在，用户可以改完再确认一次
-    // 公众号明确拒绝了这次提交（返回了错误码），同样可以去掉标记；网络出错、超时这类说不清结果的，标记留着
-    if (err?.publishStatus !== undefined || err?.errcode !== undefined) await clearPending(store, item.id, row.mediaId)
+    // 还没拿到任务 ID 时公众号明确拒绝了（返回了错误码），同样可以去掉标记；网络出错、超时这类说不清结果的，标记留着
+    // 已经拿到任务 ID 后查结果时遇到错误码（调用超限、token 失效、系统繁忙等）：任务可能照常在发，任务 ID 留着，之后只能查询不能重发
+    if (err?.publishStatus !== undefined || (!submitted && err?.errcode !== undefined)) await clearPending(store, item.id, row.mediaId)
     throw err
   } finally {
     running.delete(item.id)

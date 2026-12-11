@@ -9,7 +9,7 @@ import { buildSeed } from '../src/seed.js'
 import { Settings } from '../src/settings.js'
 import { Store } from '../src/store.js'
 import { clearTokenCache, draftFromItem, pollPublish, publishDraft, publishStatus, submitPublish } from '../src/wechat.js'
-import { publishFromItem, publishStatusOfItem } from '../src/wechat-publish.js'
+import { publishFromItem, publishStatusOfItem, SUBMITTING } from '../src/wechat-publish.js'
 
 const APP_ID = 'wx0123456789abcdef'
 const SECRET = 'fakesecret0123456789abcdef012345'
@@ -205,6 +205,73 @@ test('publishFromItem：等不到结果时记下任务 ID，之后只能查询�
     const done = await publishStatusOfItem({ store, settings: saved, body: { id }, fetchImpl: ok })
     assert.equal(done.published, true)
     assert.equal((await row(store, id)).publish.公众号.url, 'https://mp.weixin.qq.com/s/late')
+  })
+})
+
+test('publishFromItem：提交请求超时、没拿到结果时留下「正在提交」标记，再确认被拒绝、不会二次提交；用户确认没发出去才能重新提交', async () => {
+  await withDesk(async ({ store, settings, id }) => {
+    const saved = await settings.update({ wechat: { appId: APP_ID, appSecret: SECRET } })
+    await setDraft(store, id)
+    clearTokenCache()
+    const calls = []
+    const timeout = async (url) => {
+      calls.push(String(url))
+      if (String(url).includes('stable_token')) return { status: 200, json: async () => ({ access_token: TOKEN, expires_in: 7200 }) }
+      throw new Error('The operation was aborted due to timeout')
+    }
+    await assert.rejects(publishFromItem({ store, settings: saved, body: { id, mediaId: 'M1', confirm: true }, fetchImpl: timeout, poll: { sleep: noSleep } }), /连不上公众号接口/)
+    assert.equal((await row(store, id)).publish.公众号.publishId, SUBMITTING)
+    const before = calls.length
+    await assert.rejects(publishFromItem({ store, settings: saved, body: { id, mediaId: 'M1', confirm: true }, fetchImpl: timeout }), /没有得到明确结果/)
+    assert.equal(calls.length, before)
+    assert.equal(calls.filter(url => url.includes('freepublish/submit')).length, 1)
+
+    // 用户在后台确认没发出去，主动选「重新提交」：允许
+    const { impl, calls: retried } = fakeFetch([{ publish_id: '400' }, { publish_id: '400', publish_status: 0, article_detail: { item: [{ article_url: 'https://mp.weixin.qq.com/s/retry' }] } }])
+    const result = await publishFromItem({ store, settings: saved, body: { id, mediaId: 'M1', confirm: true, retryUnknown: true }, fetchImpl: impl, poll: { sleep: noSleep } })
+    assert.equal(result.published, true)
+    assert.equal(retried.filter(call => call.url.includes('freepublish/submit')).length, 1)
+  })
+})
+
+test('publishFromItem：提交成功、拿到任务 ID 后，查结果时接口返回错误码（45009 / 40001 / -1），任务 ID 保留，再确认不会重新提交', async () => {
+  for (const errcode of [45009, 40001, -1]) {
+    await withDesk(async ({ store, settings, id }) => {
+      const saved = await settings.update({ wechat: { appId: APP_ID, appSecret: SECRET } })
+      await setDraft(store, id)
+      clearTokenCache()
+      const { impl, calls } = fakeFetch([{ access_token: TOKEN, expires_in: 7200 }, { errcode: 0, publish_id: '300' }, { errcode, errmsg: 'synthetic' }])
+      await assert.rejects(publishFromItem({ store, settings: saved, body: { id, mediaId: 'M1', confirm: true }, fetchImpl: impl, poll: { sleep: noSleep } }), err => err.errcode === errcode)
+      const pub = (await row(store, id)).publish.公众号
+      assert.equal(pub.state, 'drafted')
+      assert.equal(pub.mediaId, 'M1')
+      assert.equal(pub.publishId, '300', `errcode ${errcode} 之后任务 ID 不该被清掉`)
+      // 再确认一次：被拒绝，让用户去查结果，一个请求都不发
+      const before = calls.length
+      await assert.rejects(publishFromItem({ store, settings: saved, body: { id, mediaId: 'M1', confirm: true }, fetchImpl: impl }), /查询发布结果/)
+      assert.equal(calls.length, before)
+      assert.equal(calls.filter(call => call.url.includes('freepublish/submit')).length, 1)
+      // 查结果查的是原来那个任务
+      const { impl: status, calls: queried } = fakeFetch([{ publish_status: 0, article_detail: { item: [{ article_url: 'https://mp.weixin.qq.com/s/kept' }] } }])
+      assert.equal((await publishStatusOfItem({ store, settings: saved, body: { id }, fetchImpl: status })).published, true)
+      assert.deepEqual(JSON.parse(queried[0].init.body), { publish_id: '300' })
+    })
+  }
+})
+
+test('publishFromItem：提交阶段就被公众号拒绝（没拿到任务 ID），标记清掉，改完可以再确认提交', async () => {
+  await withDesk(async ({ store, settings, id }) => {
+    const saved = await settings.update({ wechat: { appId: APP_ID, appSecret: SECRET } })
+    await setDraft(store, id)
+    clearTokenCache()
+    const { impl } = fakeFetch([{ access_token: TOKEN, expires_in: 7200 }, { errcode: 53503, errmsg: 'synthetic' }])
+    await assert.rejects(publishFromItem({ store, settings: saved, body: { id, mediaId: 'M1', confirm: true }, fetchImpl: impl, poll: { sleep: noSleep } }), /发布检查/)
+    const pub = (await row(store, id)).publish.公众号
+    assert.equal(pub.state, 'drafted')
+    assert.equal(pub.publishId, undefined)
+    const { impl: again, calls } = fakeFetch([{ publish_id: '500' }, { publish_status: 0, article_detail: { item: [{ article_url: 'https://mp.weixin.qq.com/s/second' }] } }])
+    assert.equal((await publishFromItem({ store, settings: saved, body: { id, mediaId: 'M1', confirm: true }, fetchImpl: again, poll: { sleep: noSleep } })).published, true)
+    assert.equal(calls.filter(call => call.url.includes('freepublish/submit')).length, 1)
   })
 })
 
