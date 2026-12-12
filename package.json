@@ -41,7 +41,7 @@
     "build": "node scripts/build.mjs",
     "start": "node scripts/build.mjs && node scripts/standalone.mjs",
     "watch": "node scripts/build.mjs --watch",
-    "test": "node --test test/*.test.js",
+    "test": "node --import ./test/timezone.js --test test/*.test.js",
     "assets": "python3 scripts/gen-assets.py",
     "prepack": "npm run build",
     "dsh": "node scripts/start-dsh.mjs",
