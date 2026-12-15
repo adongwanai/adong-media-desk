@@ -1021,7 +1021,7 @@ export const EXTRA = {
   '整体缩小（不裁剪）': 'Zoom out (no crop)',
   '左右拉缩宽度': 'Resize width',
   '上下拉缩高度': 'Resize height',
-  '按住图片拖动位置；四角等比缩放不裁剪；上下左右边条独立拉缩；滑杆调框内缩放': 'Drag image to pan; drag corners for proportional resize (no crop); drag edges to adjust width/height; slider to zoom inside frame',
+  '按住图片拖动位置；四角等比缩放不裁剪；上下左右边条独立拉缩；右上角 +/− 与滑杆调框内缩放': 'Drag image to pan; drag corners for proportional resize (no crop); drag edges to adjust width/height; use the +/− buttons (top right) or the slider to zoom inside frame',
   '正在插入图片…': 'Inserting image…',
   '已插入图片': 'Image inserted',
   '已插入 {n} 张图片': 'Inserted {n} images',
@@ -1049,4 +1049,39 @@ export const EXTRA = {
   '输入改法或扩写要求回车（如：加一个章节…）': 'Describe edit or expansion & press Enter (e.g. Add a section…)…',
   '正在生成…': 'Generating…',
   '关闭局部编辑条': 'Close selection bar',
+  // 后来改过或新加、词典没跟上的界面文字
+  // 局部改写
+  '原文包含跨段复杂格式，已将改写结果复制到剪贴板，可切到编辑粘贴': 'The original spans paragraphs with complex formatting. The rewrite was copied to your clipboard; switch to Edit and paste it.',
+  '去掉套话和连接词，只改选中这段': 'Drop filler and connectives; only this selection changes',
+  '保留核心事实，精简篇幅': 'Keep the key facts, cut the length',
+  '提炼得更有力量感、适合划线': 'Sharpen it into a punchier, quotable line',
+  // 创作 Brief、画布、助手栏
+  '已保存创作进度': 'Progress saved',
+  '未命名选题': 'Untitled idea',
+  '讨论《{title}》的改进方向': 'Discuss how to improve “{title}”',
+  '帮我梳理接下来值得写的选题': 'Help me sort out what’s worth writing next',
+  '未连接 DSH': 'DSH not connected',
+  '请在本地 DSH 中打开工作台': 'Open the workbench in your local DSH',
+  '当前缓存里还没有条目，先点右侧抓取一次订阅或热榜再试。': 'Nothing cached yet. Fetch your feeds or trending lists on the right first, then try again.',
+  // 灵感日历
+  '{label} · 今天还没有记录，点一下记一条': '{label} · nothing yet today, click to add one',
+  '{label} · 无记录': '{label} · no ideas',
+  '{label}（{n} 条）：{title}': '{label} ({n}): {title}',
+  // 平台版本
+  '为什么你的封面在双列信息流里没人点？看这 3 个细节': 'Why nobody clicks your cover in a two-column feed: 3 details to check',
+  '置顶首评': 'Pinned first comment',
+  '母稿对照': 'Source draft',
+  // 口播、录制与成片
+  '{n} 句': '{n} line{s}',
+  '关掉摄像头': 'Turn off camera',
+  '还没选风格和工作流：到「设置」里选几份自己的稿子或写作方法，改写会更像你。': 'No style or workflow picked yet. Choose a few of your own pieces or writing methods in Settings so rewrites sound more like you.',
+  '浏览器没让这条录像自动播放，渲染停住了。点一下画面里的播放按钮，再点一次生成视频。': 'The browser blocked autoplay for this take, so rendering stopped. Click the play button in the frame, then click Generate video again.',
+  '字幕按这条录像里真正出声的段落排时间：没人说话的地方不挂字幕。': 'Captions are timed to the parts of this take where someone is actually speaking; silent stretches get no captions.',
+  '正在听这条录像的声音，听完字幕会自动对齐到说话的地方…': 'Listening to this take’s audio; captions will snap to the speech when done…',
+  '没从这条录像里听出说话段（可能没声音，或者浏览器解不开）。字幕还是按口播稿和语速估算，把「开口前的空白」调到大致对上。': 'No speech detected in this take (it may be silent, or the browser can’t decode it). Captions are still estimated from the script and pace; adjust “Lead-in before speaking” until they roughly line up.',
+  '字幕已经对齐到这条录像里真正出声的段落：停顿的地方不挂字幕。要逐字对齐，再用剪映的「识别字幕」这类按声音识别的工具。': 'Captions are aligned to the speech in this take; pauses get no captions. For word-level timing, use a speech-recognition tool such as CapCut’s auto captions.',
+  '还没有录像。字幕先按口播稿和语速估算；录好一条之后会自动对齐到真实的声音。': 'No take yet. Captions are estimated from the script and pace for now, and will align to the real audio once you record one.',
+  // 排版：框内缩放按钮
+  '框内放大': 'Zoom in inside frame',
+  '框内缩小': 'Zoom out inside frame',
 }
