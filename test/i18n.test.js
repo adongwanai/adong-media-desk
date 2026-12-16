@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { callModel, planPrompts } from '../src/ai.js'
+import { EN } from '../src/en.js'
 import { currentLang, ENGLISH_DIRECTIVE, tr, withLang } from '../src/i18n.js'
 import { localIntent, parseWhen } from '../src/intents.js'
 import { applyOps } from '../src/ops.js'
@@ -243,4 +244,20 @@ test('旧的英文数据：示例上残留的中文成稿收进中文那份，�
   assert.equal(mine.title, '我的中文灵感')
   localizeSamples(state, 'zh')
   assert.equal(row.production.title, '中文成稿')
+})
+
+test('src 里写死的 tr() 中文都在英文词典里，改了中文原文要同步改词典的 key', async () => {
+  const dir = new URL('../src/', import.meta.url)
+  const files = (await readdir(dir, { recursive: true })).filter(file => file.endsWith('.js'))
+  const missing = []
+  for (const file of files) {
+    const text = await readFile(new URL(file, dir), 'utf8')
+    // 只看第一个参数是整段字符串字面量的调用；拼接出来的、带 ${} 的模板字符串查不了
+    for (const [, quote, raw] of text.matchAll(/\btr\(\s*(['"`])((?:\\.|(?!\1)[^\\])*)\1\s*[,)]/g)) {
+      if (quote === '`' && raw.includes('${')) continue
+      const key = raw.replace(/\\(['"`\\])/g, '$1').replace(/\\n/g, '\n')
+      if (CJK.test(key) && !Object.hasOwn(EN, key)) missing.push(`${file}: ${key}`)
+    }
+  }
+  assert.deepEqual(missing, [])
 })
