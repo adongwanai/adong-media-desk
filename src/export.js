@@ -65,13 +65,15 @@ export async function saveProduction(production, { filesDir, exportDir, videoCov
     shots.push({ shot, file: await copy(shot, names.shot(String(i + 1).padStart(2, '0'))) })
   }
 
-  // 配图放回对应小标题那一节的末尾
+  // 配图放回对应小标题那一节的末尾；小标题要整句相同，和成稿页预览（client/article.jsx）一样
   const sections = String(production.article ?? '').split(/\n(?=##\s)/)
+  const headings = sections.map(part => /^##\s+(.+)/.exec(part)?.[1]?.trim() ?? '')
   const unplaced = []
   for (const { image, file } of figures) {
     if (!file) continue
     const line = `\n\n![${image.caption ?? ''}](${file})`
-    const at = sections.findIndex(part => image.anchor && part.startsWith(`## ${image.anchor}`))
+    const anchor = String(image.anchor ?? '').trim()
+    const at = anchor ? headings.indexOf(anchor) : -1
     if (at >= 0) sections[at] = `${sections[at].trimEnd()}${line}\n`
     else unplaced.push(line)
   }
