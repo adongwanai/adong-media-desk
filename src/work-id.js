@@ -6,13 +6,14 @@ export const WORK_ID = /^[A-Za-z0-9_-]{1,80}$/
 
 // 每个平台一条正则，第一个括号里就是 ID。按 2026-11 各平台链接和页面文字的写法整理。
 // 小红书创作后台的笔记卡片地址带 noteId=…，公开笔记地址是 /explore/<id>；公众号发表后的文章地址是 /s?…或 /s/<短码>。
+// 抖音图文是 /note/<id>，网页版从主页、推荐点开的作品地址栏是 ?modal_id=<id>；YouTube Shorts 是 /shorts/<id>，直播回放是 /live/<id>。
 const PATTERNS = {
   B站: /(BV[0-9A-Za-z]{10})/,
   小红书: /(?:explore\/|discovery\/item\/|note\/|[?&]noteId=|noteId["':=\s]+)([0-9a-fA-F]{24})/,
-  抖音: /(?:\/video\/|aweme_id=)(\d{15,20})/,
+  抖音: /(?:\/video\/|\/note\/|aweme_id=|modal_id=)(\d{15,20})/,
   公众号: /(?:appmsgid=|[?&]mid=|mp\.weixin\.qq\.com\/s\/)([A-Za-z0-9_-]{6,})/,
   视频号: /(?:post_id|feed_id|object_id)=([A-Za-z0-9_-]{6,})/,
-  YouTube: /(?:[?&]v=|youtu\.be\/)([A-Za-z0-9_-]{11})/,
+  YouTube: /(?:[?&]v=|youtu\.be\/|\/shorts\/|\/live\/)([A-Za-z0-9_-]{11})/,
   X: /\/status\/(\d{6,25})/,
 }
 

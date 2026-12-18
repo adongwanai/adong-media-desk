@@ -40,6 +40,31 @@ test('workIdOf：从页面文字里取 ID，标题改过、旁边有别的内容
   assert.equal(workIdOf('小红书', '标题里没有编号'), null)
 })
 
+test('workIdFromUrl：抖音图文（/note/）、网页版弹窗（modal_id=）、YouTube Shorts 和直播回放的链接也取得到 ID', () => {
+  const douyin = '7305123456789012345'
+  for (const url of [
+    `https://www.douyin.com/note/${douyin}`,
+    `https://www.iesdouyin.com/share/note/${douyin}/`,
+    `https://www.douyin.com/user/MS4wLjABAAAA?modal_id=${douyin}`,
+    `https://www.douyin.com/discover?modal_id=${douyin}`,
+  ]) {
+    assert.equal(workIdFromUrl(url), douyin, url)
+    assert.equal(workIdFromText(`看看这条 ${url} 挺有意思`), douyin, url)
+  }
+  const youtube = 'dQw4w9WgXcQ'
+  for (const url of [
+    `https://www.youtube.com/shorts/${youtube}`,
+    `https://m.youtube.com/shorts/${youtube}?feature=share`,
+    `https://www.youtube.com/live/${youtube}?si=abc`,
+  ]) {
+    assert.equal(workIdFromUrl(url), youtube, url)
+    assert.equal(workIdFromText(url), youtube, url)
+  }
+  // 抖音的用户主页、YouTube 的频道页不是一条作品，照旧认不出
+  assert.equal(workIdFromUrl('https://www.douyin.com/user/MS4wLjABAAAA'), null)
+  assert.equal(workIdFromUrl('https://www.youtube.com/@example/shorts'), null)
+})
+
 test('workIdFromText：表里的一格给纯 ID、链接、或带链接的一段话都行；没给平台时先按链接的主机名认', () => {
   assert.equal(workIdFromText('BV1GJ411x7h7'), 'BV1GJ411x7h7')
   assert.equal(workIdFromText('https://www.xiaohongshu.com/discovery/item/65f0c1a2000000000b00a1b2'), '65f0c1a2000000000b00a1b2')
