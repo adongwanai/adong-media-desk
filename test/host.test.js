@@ -594,6 +594,25 @@ test('saveProduction 写出文章、脚本和素材，标题里的路径字符�
   }
 })
 
+test('saveProduction 按小标题全文匹配放配图，不会被前缀相同的小标题抢走（同成稿页预览）', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'media-desk-anchor-'))
+  try {
+    const filesDir = join(dir, 'files')
+    await mkdir(filesDir)
+    await writeFile(join(filesDir, 'b.jpg'), PNG)
+    const p = {
+      title: '锚点',
+      article: '开头\n\n## 方法论之争\n第一节。\n\n## 方法 \n第二节。',
+      images: [{ src: 'media-desk/files/b.jpg', anchor: '方法', caption: '图' }],
+    }
+    const saved = await saveProduction(p, { filesDir, exportDir: join(dir, 'out') })
+    const article = await readFile(join(saved.path, '脚本.md'), 'utf8')
+    assert.match(article, /第一节。\n\n## 方法 \n第二节。\n\n!\[图\]\(配图1\.jpg\)/)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
 test('resolveExportDir 展开 ~，空值用默认位置', () => {
   assert.match(resolveExportDir(''), /Documents\/自媒体工作台$/)
   assert.ok(!resolveExportDir('~/x').startsWith('~'))
